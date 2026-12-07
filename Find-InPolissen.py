@@ -8,7 +8,7 @@ enig document staan als 'geen data' in het rapport, NIET als 'noemt ADHD niet'.
   python Find-InPolissen.py                  # rapport in polissen/rapport-adhd.{md,csv}
   python Find-InPolissen.py --context 200 --md-dir output
 """
-import argparse, csv, re, sys
+import argparse, csv, json, re, sys
 from collections import defaultdict
 from pathlib import Path
 import yaml
@@ -59,6 +59,8 @@ def main() -> int:
         for cat, term, snip in scan(f.read_text("utf-8", errors="replace"), a.context):
             hits[ins].append((f.name, cat, term, snip))
 
+    ac_path = a.data / "adhdcentraal.json"
+    ac = json.loads(ac_path.read_text("utf-8"))["insurers"] if ac_path.exists() else {}
     a.data.mkdir(exist_ok=True)
     with (a.data / "rapport-adhd.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh, delimiter=";")
@@ -68,18 +70,25 @@ def main() -> int:
                 w.writerow([labels.get(ins, ins), *r])
 
     out = ["# ADHD in polisvoorwaarden", "",
-           "| Verzekeraar | Status | Direct | Verwant | Documenten |", "|---|---|---|---|---|"]
+           "| Verzekeraar | Status | Direct | Verwant | Documenten | ADHD Centraal |", "|---|---|---|---|---|---|"]
     for ins in sorted(set(labels) | set(docs)):
         rows = hits.get(ins, [])
         d = sum(r[1] == "direct" for r in rows); v = len(rows) - d
         status = "geen data" if not docs.get(ins) else ("noemt ADHD" if d else "geen directe vermelding")
-        out.append(f"| {labels.get(ins, ins)} | {status} | {d} | {v} | {len(docs.get(ins, []))} |")
+        out.append(f"| {labels.get(ins, ins)} | {status} | {d} | {v} | {len(docs.get(ins, []))} | {'genoemd' if ins in ac else '-'} |")
     out += ["", "## Vindplaatsen (direct)", ""]
     for ins, rows in sorted(hits.items()):
         direct = [r for r in rows if r[1] == "direct"]
         if direct:
             out.append(f"### {labels.get(ins, ins)}")
             out += [f"- `{r[0]}`: ...{r[3]}..." for r in direct[:10]]
+            out.append("")
+    if ac:
+        out += ["## Volgens ADHD Centraal", "", "Let op: secundaire bron, controleer altijd tegen de polisvoorwaarden.", ""]
+        for ins, d in sorted(ac.items()):
+            out.append(f"### {labels.get(ins, ins)}")
+            out += [f"- {t}" for t in d["snippets"][:8]]
+            out += [f"- link: [{l['text'] or l['url']}]({l['url']})" for l in d["links"][:8]]
             out.append("")
     (a.data / "rapport-adhd.md").write_text("\n".join(out), "utf-8")
     print("\n".join(out[:4 + len(set(labels) | set(docs))]))

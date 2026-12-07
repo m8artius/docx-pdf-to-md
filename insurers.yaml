@@ -1,5 +1,6 @@
 # year: 2027          # leeg = automatisch (vanaf november: volgend jaar)
 delay_seconds: 2      # beleefdheid richting de sites
+adhdcentraal_url: https://adhdcentraal.nl/vergoeding/   # bron voor ADHD-vergoedingen; leeg = overslaan
 contact: ""           # e-mail/URL, komt in de User-Agent zodat sites je kunnen bereiken
 
 # LET OP: de pages-URL's zijn startpunten en NIET geverifieerd (geschreven zonder netwerktoegang

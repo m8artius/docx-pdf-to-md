@@ -102,6 +102,51 @@ def discover(f: Fetcher, ins: dict, year: int) -> dict[str, dict]:
     return found
 
 
+def insurer_names(ins: dict) -> list[str]:
+    """Zoeknamen: aliases + label zonder haakjes, gesplitst op '/'. Moederconcern (haakjes) telt niet mee."""
+    base = re.sub(r"\(.*?\)", "", ins.get("label", ins["id"]))
+    names = [n.strip() for n in base.split("/") if n.strip()] + list(ins.get("aliases", []))
+    return sorted({n for n in names if len(n) >= 2}, key=len, reverse=True)
+
+
+def fetch_adhdcentraal(f: Fetcher, url: str, insurers: list[dict], data: Path, dry: bool) -> dict:
+    """Lees de vergoedingspagina van ADHD Centraal: per verzekeraar de uitspraken en uitgaande links.
+    Resultaat -> polissen/adhdcentraal.json (voor het rapport) en extra 'pages' voor de discovery."""
+    try:
+        html = f.get(url).text
+    except Exception as e:
+        log.error("ADHD Centraal niet bereikbaar: %s (%s)", url, e)
+        return {}
+    soup = BeautifulSoup(html, "html.parser")
+    for t in soup(["script", "style", "nav", "footer"]):
+        t.decompose()
+    blocks = [b for b in soup.find_all(["p", "li", "tr", "h2", "h3", "h4", "dd", "div"])
+              if not b.find(["p", "li", "tr", "div"])]  # alleen bladblokken
+    result: dict[str, dict] = {}
+    for ins in insurers:
+        names = [re.compile(r"(?<!\w)" + re.escape(n) + r"(?!\w)", re.I) for n in insurer_names(ins)]
+        snippets, links = [], {}
+        for b in blocks:
+            text = " ".join(b.get_text(" ", strip=True).split())
+            if text and any(n.search(text) for n in names):
+                if text not in snippets:
+                    snippets.append(text[:600])
+                for a in b.find_all("a", href=True):
+                    links[urljoin(url, a["href"])] = " ".join(a.get_text(" ", strip=True).split())
+        if snippets or links:
+            result[ins["id"]] = {"snippets": snippets, "links": [{"url": u, "text": t} for u, t in links.items()]}
+    log.info("ADHD Centraal: %d van %d verzekeraars genoemd", len(result), len(insurers))
+    if not result:
+        log.warning("ADHD Centraal: geen verzekeraars herkend; pagina JS-gerenderd of andere opbouw? Zie polissen/adhdcentraal.html")
+    if not dry:
+        data.mkdir(parents=True, exist_ok=True)
+        (data / "adhdcentraal.html").write_text(html, "utf-8")
+        (data / "adhdcentraal.json").write_text(json.dumps(
+            {"source": url, "fetched": datetime.now(timezone.utc).isoformat(timespec="seconds"), "insurers": result},
+            indent=2, ensure_ascii=False), "utf-8")
+    return result
+
+
 def load_manifest(path: Path) -> dict:
     return json.loads(path.read_text("utf-8")) if path.exists() else {}
 
@@ -116,6 +161,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--convert", action="store_true", help="draai Convert-PdfToMd.ps1 na download")
     ap.add_argument("--scan", action="store_true", help="draai Find-InPolissen.py (ADHD-rapport) na conversie")
+    ap.add_argument("--no-adhdcentraal", action="store_true", help="sla de ADHD Centraal-pagina over")
     ap.add_argument("--all", action="store_true", help="download + --convert + --scan in een run")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
@@ -134,9 +180,17 @@ def main() -> int:
         a.out.mkdir(parents=True, exist_ok=True)
         a.data.mkdir(parents=True, exist_ok=True)
 
+    adhd = {}
+    if cfg.get("adhdcentraal_url") and not a.no_adhdcentraal:
+        adhd = fetch_adhdcentraal(f, cfg["adhdcentraal_url"], cfg["insurers"], a.data, a.dry_run)
+
     for ins in cfg["insurers"]:
         if only and ins["id"] not in only:
             continue
+        # Links die ADHD Centraal bij deze verzekeraar noemt: extra bronnen voor de discovery
+        extra = [l["url"] for l in adhd.get(ins["id"], {}).get("links", []) if urlparse(l["url"]).scheme in ("http", "https")
+                 and "adhdcentraal.nl" not in l["url"]]
+        ins = {**ins, "pages": list(dict.fromkeys(ins.get("pages", []) + extra)), "pdfs": ins.get("pdfs", [])}
         docs = discover(f, ins, year)
         log.info("[%s] %d document(en) gevonden voor %d", ins["id"], len(docs), year)
         if not docs:
