@@ -10,6 +10,7 @@ Usage:
   python Get-Polisvoorwaarden.py --year 2027 --only cz,vgz
   python Get-Polisvoorwaarden.py --dry-run            # list what would be downloaded
   python Get-Polisvoorwaarden.py --convert            # run Convert-PdfToMd.ps1 afterwards
+  python Get-Polisvoorwaarden.py --all                # download + convert + ADHD-rapport (een commando)
 """
 from __future__ import annotations
 
@@ -114,8 +115,12 @@ def main() -> int:
     ap.add_argument("--data", type=Path, default=ROOT / "polissen", help="manifest + archief")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--convert", action="store_true", help="draai Convert-PdfToMd.ps1 na download")
+    ap.add_argument("--scan", action="store_true", help="draai Find-InPolissen.py (ADHD-rapport) na conversie")
+    ap.add_argument("--all", action="store_true", help="download + --convert + --scan in een run")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
+    if a.all:
+        a.convert = a.scan = True
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(levelname)s %(message)s")
 
     cfg = yaml.safe_load(a.config.read_text("utf-8"))
@@ -183,6 +188,12 @@ def main() -> int:
             log.error("pwsh niet gevonden; draai Convert-PdfToMd.ps1 handmatig")
             return 2
         subprocess.run([pwsh, "-NoProfile", "-File", str(ROOT / "Convert-PdfToMd.ps1")], check=False)
+    if a.scan and not a.dry_run:
+        r = subprocess.run([sys.executable, str(ROOT / "Find-InPolissen.py"),
+                            "--config", str(a.config), "--data", str(a.data)], check=False)
+        if r.returncode:
+            log.error("scan mislukt (rc=%d); is output/*.md aanwezig?", r.returncode)
+            return 2
     return 1 if failed else 0
 
 
