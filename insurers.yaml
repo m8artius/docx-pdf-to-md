@@ -1,0 +1,59 @@
+# year: 2027          # leeg = automatisch (vanaf november: volgend jaar)
+delay_seconds: 2      # beleefdheid richting de sites
+contact: ""           # e-mail/URL, komt in de User-Agent zodat sites je kunnen bereiken
+
+# LET OP: de pages-URL's zijn startpunten en NIET geverifieerd (geschreven zonder netwerktoegang
+# tot de sites). Controleer ze in de browser en pas aan. Per insurer:
+#   pages:    HTML-pagina's waarop de PDF-links staan
+#   pdfs:     directe PDF-URL's (wanneer een pagina JS-gerenderd is)
+#   include / exclude: regex op link-URL + linktekst
+#   any_link: true = ook links zonder .pdf in de URL meenemen (download-handlers)
+insurers:
+  - id: zilverenkruis
+    label: Zilveren Kruis (Achmea)
+    pages: [https://www.zilverenkruis.nl/consumenten/zorgverzekering/polisvoorwaarden]
+  - id: fbto
+    label: FBTO (Achmea)
+    pages: [https://www.fbto.nl/zorgverzekering/polisvoorwaarden]
+  - id: interpolis
+    label: Interpolis (Achmea)
+    pages: [https://www.interpolis.nl/zorgverzekering/polisvoorwaarden]
+  - id: vgz
+    label: VGZ
+    pages: [https://www.vgz.nl/zorgverzekering/voorwaarden]
+  - id: unive
+    label: Univé (VGZ)
+    pages: [https://www.unive.nl/zorgverzekering/polisvoorwaarden]
+  - id: cz
+    label: CZ
+    pages: [https://www.cz.nl/zorgverzekering/polisvoorwaarden]
+  - id: ohra
+    label: OHRA (CZ)
+    pages: [https://www.ohra.nl/zorgverzekering/polisvoorwaarden]
+  - id: nn
+    label: Nationale-Nederlanden (CZ)
+    pages: [https://www.nn.nl/zorgverzekering/polisvoorwaarden]
+  - id: menzis
+    label: Menzis
+    pages: [https://www.menzis.nl/zorgverzekering/polisvoorwaarden]
+  - id: anderzorg
+    label: Anderzorg (Menzis)
+    pages: [https://www.anderzorg.nl/polisvoorwaarden]
+  - id: ditzo
+    label: DITZO (CZ)
+    pages: [https://www.ditzo.nl/polisvoorwaarden]
+  - id: asr
+    label: a.s.r.
+    pages: [https://www.asr.nl/zorgverzekering/polisvoorwaarden]
+  - id: dsw
+    label: DSW
+    pages: [https://www.dsw.nl/zorgverzekering/polisvoorwaarden]
+  - id: onvz
+    label: ONVZ
+    pages: [https://www.onvz.nl/zorgverzekering/polisvoorwaarden]
+  - id: zorgenzekerheid
+    label: Zorg en Zekerheid
+    pages: [https://www.zorgenzekerheid.nl/zorgverzekering/polisvoorwaarden]
+  - id: eno
+    label: ENO / Salland / HollandZorg
+    pages: [https://www.eno.nl/polisvoorwaarden]
