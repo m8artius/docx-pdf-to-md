@@ -2,13 +2,15 @@
 
 Two PowerShell scripts that batch-convert Word documents and PDFs into clean Markdown.
 Hyperlink URLs are stripped, images are removed, tables are normalised, and a configurable set
-of keywords is replaced — the same cleanup pipeline for both, so a mixed pile of source
+of keywords is replaced. Both use the same cleanup pipeline, so a mixed pile of source
 documents comes out looking consistent.
 
-| Script | Converts | Version |
-|---|---|---|
-| [`Convert-DocxToMd.ps1`](Convert-DocxToMd.ps1) | `.docx` → `.md` | 1.4.0 |
-| [`Convert-PdfToMd.ps1`](Convert-PdfToMd.ps1) | `.pdf` → `.md` | 1.0.0 |
+Current version: **v1.5** (both scripts). See [Version history](#version-history).
+
+| Script | Converts |
+|---|---|
+| [`Convert-DocxToMd.ps1`](Convert-DocxToMd.ps1) | `.docx` → `.md` |
+| [`Convert-PdfToMd.ps1`](Convert-PdfToMd.ps1) | `.pdf` → `.md` |
 
 Both share one workspace, one `replacements.json` and one `output\` folder. Each script owns its
 folder structure and creates it on first run:
@@ -17,6 +19,7 @@ folder structure and creates it on first run:
 docx-pdf-to-md\
   Convert-DocxToMd.ps1
   Convert-PdfToMd.ps1
+  DocToMd.Common.ps1    shared code, must stay next to the two scripts
   replacements.json     keyword mapping, used by both
   input\                put your .docx and .pdf files here
   output\               .md files land here
@@ -25,21 +28,29 @@ docx-pdf-to-md\
 
 ## Requirements
 
-| | `Convert-DocxToMd.ps1` | `Convert-PdfToMd.ps1` |
-|---|---|---|
-| PowerShell 7+ | required | required |
-| [pandoc](https://pandoc.org) on `PATH` | required | required |
-| Microsoft Word | not used | recommended — gives far better output, see [Engines](#engines) |
-| Xpdf `pdftotext` on `PATH` | not used | required (it is the fallback engine and the scanned-PDF check) |
+| Dependency | `Convert-DocxToMd.ps1` | `Convert-PdfToMd.ps1` | Install |
+|---|---|---|---|
+| PowerShell 7+ | required | required | `winget install --id Microsoft.PowerShell` |
+| [pandoc](https://pandoc.org) on `PATH` | required | required | `winget install --id JohnMacFarlane.Pandoc` or `choco install pandoc` |
+| Xpdf `pdftotext` | not used | required (fallback engine and scanned-PDF check) | `winget install --id Git.Git` or `choco install xpdf-utils` |
+| Microsoft Word | not used | optional, but gives far better output (see [Engines](#engines)) | `winget install --id Microsoft.Office` (needs a Microsoft 365 licence) |
+
+Everything in one go (leave out what you already have), then open a new PowerShell window:
 
 ```powershell
+winget install --id Microsoft.PowerShell
 winget install --id JohnMacFarlane.Pandoc
+winget install --id Git.Git
 ```
+
+Run the scripts with `pwsh`, not the built-in `powershell` (Windows PowerShell 5.1). Each script
+checks its dependencies when it starts and prints the install command for whatever is missing.
+There are no PowerShell modules to install.
 
 ### About `pdftotext`
 
-`pdftotext.exe` ships with **Git for Windows** (`C:\Program Files\Git\mingw64\bin`), so it is
-usually already present and nothing needs installing.
+`pdftotext.exe` ships with **Git for Windows** (in `mingw64\bin` or `ucrt64\bin`). That folder is
+not on the Windows `PATH`, but the script searches it, so with Git installed nothing else is needed.
 
 Two things are worth knowing, because both cause confusing failures:
 
@@ -72,7 +83,7 @@ Drop your files into `input\` and run the matching script:
 ```
 
 If `input\` is empty a dialog opens so you can pick files. **Selected files are copied into
-`input\`, never moved** — your originals stay where they are. Conversion starts as soon as the
+`input\`, never moved**, so your originals stay where they are. Conversion starts as soon as the
 copy finishes.
 
 Output files are never overwritten. A second run on `report.pdf` produces `report-1.md`, then
@@ -90,7 +101,7 @@ Preview a run without writing anything (this never starts Word):
 .\Convert-PdfToMd.ps1 -WhatIf
 ```
 
-Skip Word entirely — faster, no dependency on Word being closed, but no tables or bold:
+Skip Word entirely (faster, and Word may stay open, but no tables or bold):
 
 ```powershell
 .\Convert-PdfToMd.ps1 -Engine Text
@@ -122,7 +133,7 @@ Give a stubborn, table-heavy PDF a better chance on the text engine:
 
 ### Before converting PDFs: close Word
 
-`Convert-PdfToMd.ps1` uses Word to reflow PDFs, and Word is a single-instance program — automating
+`Convert-PdfToMd.ps1` uses Word to reflow PDFs, and Word is a single-instance program: automating
 it while you have documents open would attach to *your* session. To protect your unsaved work the
 script **refuses to use Word whenever any Word process is running**, and falls back to plain-text
 extraction instead. You will see:
@@ -182,7 +193,7 @@ sessions (scheduled tasks), where Office automation is unsupported and would sim
 |---|---|
 | `-Root <path>` | Use a different workspace folder (default: the script's folder) |
 | `-ReplacementsPath <file>` | Use a different mapping file (default: `replacements.json`) |
-| `-NoPrompt` | Never show dialogs — for scheduled or unattended runs |
+| `-NoPrompt` | Never show dialogs (for scheduled or unattended runs) |
 | `-KeepFootnotes` | Keep footnotes and endnotes instead of removing them |
 | `-StripBareUrls` | Also remove bare URLs typed as plain text (off by default) |
 | `-PandocTimeoutSec <n>` | Max seconds per document inside pandoc (default 120) |
@@ -199,7 +210,7 @@ sessions (scheduled tasks), where Office automation is unsupported and would sim
 | `-TextLayout Layout\|Table\|Simple\|Raw` | pdftotext extraction mode (default `Layout`; try `Table` for table-heavy documents) |
 | `-PdfToTextPath <file>` | Full path to `pdftotext.exe`, for when it is not on `PATH`. Must be the command line tool, not `xpdf.exe` |
 | `-MinCharsPerPage <n>` | Scanned-PDF threshold (default 50; `0` disables the check) |
-| `-AllowRunningWord` | **Dangerous.** Automate Word even when it is open — risks your unsaved documents |
+| `-AllowRunningWord` | **Dangerous.** Automate Word even when it is open. This risks your unsaved documents |
 
 Text-engine tuning (ignored when Word does the conversion):
 
@@ -208,8 +219,8 @@ Text-engine tuning (ignored when Word does the conversion):
 | `-KeepRunningHeaders` | Keep page headers and footers that repeat across pages |
 | `-KeepPageNumbers` | Keep lines that contain nothing but a page number |
 | `-KeepLineHyphens` | Keep words hyphenated across a line break instead of rejoining them |
-| `-ReflowParagraphs` | Join wrapped lines into single paragraphs. Off by default — Markdown already renders consecutive lines as one paragraph, so this can only do harm |
-| `-DetectCapsHeadings` | Treat short ALL-CAPS lines as headings. Off by default — high false-positive rate on acronym-heavy documents |
+| `-ReflowParagraphs` | Join wrapped lines into single paragraphs. Off by default: Markdown already renders consecutive lines as one paragraph, so this can only do harm |
+| `-DetectCapsHeadings` | Treat short ALL-CAPS lines as headings. Off by default because of a high false-positive rate on acronym-heavy documents |
 | `-FenceLayoutBlocks` | Wrap column-aligned blocks (tables, ASCII art) in code fences so their alignment survives |
 | `-TextStrictPipeline` | Run the full docx cleanup chain on text output too (see [Why the text engine skips two stages](#why-the-text-engine-skips-two-stages)) |
 
@@ -225,15 +236,15 @@ Text-engine tuning (ignored when Word does the conversion):
 | Footnotes / endnotes | Removed, unless `-KeepFootnotes` |
 | Document metadata | Never emitted (no YAML front matter) |
 | Bookmark anchors | `<span id="_Toc232673667" class="anchor"></span>`, `<a id="…"></a>` and `[]{#_Toc… .anchor}` all removed |
-| Inline HTML | Unwrapped — the words stay, the markup goes. See below |
-| Tables | Always Markdown pipe tables — see below |
+| Inline HTML | Unwrapped: the words stay, the markup goes. See below |
+| Tables | Always Markdown pipe tables (see below) |
 | Whitespace | Trailing spaces trimmed, runs of blank lines collapsed, non-breaking spaces normalised |
 | Ligatures (PDF) | `ﬁ ﬂ ﬀ ﬃ ﬄ` expanded to plain letters, so keyword replacement and search cannot miss a word |
 
 ## Inline HTML
 
 Word has character formatting Markdown cannot express, so pandoc emits raw HTML for it. All of it
-is unwrapped — the text survives, the tags do not:
+is unwrapped. The text survives, the tags do not:
 
 | Word formatting | Pandoc emits | Result |
 |---|---|---|
@@ -255,9 +266,9 @@ Those stages exist to clean up *markup pandoc generated*. Plain text extracted f
 generated markup, so anything they match is literal document text. Two would actively cause damage
 and are skipped:
 
-- **Inline HTML removal** — a PDF that *documents* HTML would have its `<span>` and `<div>`
+- **Inline HTML removal**: a PDF that *documents* HTML would have its `<span>` and `<div>`
   examples eaten, and plain text has no code fences to protect them.
-- **`[text](url)` link stripping** — legal and academic PDFs are full of `see clause [3](a)` and
+- **`[text](url)` link stripping**: legal and academic PDFs are full of `see clause [3](a)` and
   `Smith [2019](p. 4)`, which would silently collapse to `3` and `2019`.
 
 `-TextStrictPipeline` runs the full chain anyway if you want identical processing regardless.
@@ -268,7 +279,7 @@ Pandoc renders a Word table as a pipe table only when GFM can express it. Anythi
 cells or multi-paragraph cells falls back to raw `<table style="width:100%;">` HTML, which is why
 tables used to come out in two different shapes. Both scripts normalise them into pipe tables:
 
-- Raw `<table>` blocks are parsed and rewritten as pipe tables. Merged cells are flattened — the
+- Raw `<table>` blocks are parsed and rewritten as pipe tables. Merged cells are flattened: the
   content stays in the first cell of the span and the covered cells are left blank.
 - Cell content is converted to inline Markdown: `<strong>`/`<em>`/`<code>` become Markdown,
   `<br>` and multiple `<p>` become spaces, `<a href>` keeps its text and loses its URL, HTML
@@ -280,7 +291,7 @@ tables used to come out in two different shapes. Both scripts normalise them int
 Nested tables (a table inside a table cell) are not handled and will come through as raw HTML.
 
 PDFs only get real tables through the Word engine. On the Text engine, column-aligned blocks are
-left exactly as they are — never mangled, but never turned into pipe tables either. Use
+left exactly as they are: never mangled, but never turned into pipe tables either. Use
 `-FenceLayoutBlocks` to keep their alignment visible, or `-TextLayout Table`.
 
 ## Keyword replacement
@@ -324,10 +335,11 @@ Then `CONTOSO` → `FABRIKAM`, `Contoso` → `Fabrikam`, `contoso` → `fabrikam
 `preserveCase` on, a replacement carrying deliberate internal capitals (`ConsultantCompanyXYZ`,
 `Company ABC`, `iPhone`) is never flattened by title-casing.
 
-Rules are applied in file order, and replacement output is not re-scanned by later rules.
+Rules are applied in file order, each to the result of the one before, so a later rule can also
+match text that an earlier rule wrote.
 
 **Bare URLs are not keyword-replaced.** Since they are kept verbatim, replacing inside one would
-only corrupt it — `https://www.contoso.com` would become `https://www.Company ABC.com`. The
+only corrupt it: `https://www.contoso.com` would become `https://www.Company ABC.com`. The
 consequence is that a name you are scrubbing can still survive inside a URL. If that matters, run
 with `-StripBareUrls` to remove those URLs entirely.
 
@@ -335,8 +347,8 @@ with `-StripBareUrls` to remove those URLs entirely.
 
 Every run prints a per-file summary and writes a timestamped log:
 
-- `logs\convert-yyyyMMdd-HHmmss.log` — `Convert-DocxToMd.ps1`
-- `logs\pdfconvert-yyyyMMdd-HHmmss.log` — `Convert-PdfToMd.ps1`
+- `logs\convert-yyyyMMdd-HHmmss.log`: `Convert-DocxToMd.ps1`
+- `logs\pdfconvert-yyyyMMdd-HHmmss.log`: `Convert-PdfToMd.ps1`
 
 The prefixes are deliberately different so that each script's retention sweep (newest 30 runs)
 only ever touches its own logs.
@@ -350,15 +362,15 @@ removed, how many HTML tables were converted, and any errors.
 Audited 2026-07-21 (`Convert-DocxToMd.ps1`) and 2026-07-25 (`Convert-PdfToMd.ps1`); manual review
 plus PSScriptAnalyzer. What the scripts protect against:
 
-- External tools are invoked with an argument array — no shell string interpolation, so hostile
+- External tools are invoked with an argument array (no shell string interpolation), so hostile
   filenames cannot inject options or commands. pandoc additionally gets a `--` terminator.
 - Every regex (including `regex: true` patterns from `replacements.json`) runs with a 5-second
-  match timeout, and every external tool runs under its own timeout — a malicious or corrupt
+  match timeout, and every external tool runs under its own timeout. A malicious or corrupt
   document fails alone; the batch continues.
 - Literal `find` terms are regex-escaped; output encoding is pinned to UTF-8 without BOM.
 - **PDF only:** each document is staged into a private `%TEMP%` folder first, copying only the
   file's default data stream. That strips the Mark-of-the-Web that would otherwise open it in
-  Protected View, and means Word never learns the original path — it cannot lock your file, add it
+  Protected View, and means Word never learns the original path: it cannot lock your file, add it
   to the recent-documents list, or leave a `~$` file beside it. Staging folders are removed after
   every document, and any older than 24 hours are swept at startup.
 - **PDF only:** Word automation runs in a child process launched with a plain script path (not an
@@ -366,21 +378,21 @@ plus PSScriptAnalyzer. What the scripts protect against:
   environment block, never the command line. Word is started with macros disabled, alerts
   suppressed, and document repair off, and its settings are never written to your profile.
 - **PDF only:** the script refuses to drive a Word instance it did not start, and only ever ends a
-  Word process it created — verified by process id, name and start time, so a recycled id cannot
+  Word process it created (verified by process id, name and start time), so a recycled id cannot
   cause it to kill something unrelated.
 
 **Known residual risks (reviewed and accepted by design):**
 
 - **Log files record the `find` terms** from `replacements.json` (e.g. `keyword "X" replaced 7x`)
-  — the names being scrubbed persist in `logs\` (newest 30 runs kept per script). Treat `logs\` as
+ : the names being scrubbed persist in `logs\` (newest 30 runs kept per script). Treat `logs\` as
   being as confidential as `replacements.json`.
-- **Output filenames are not keyword-replaced** — content is scrubbed, the filename is copied
+- **Output filenames are not keyword-replaced**: content is scrubbed, the filename is copied
   as-is from the source document.
 - **`input\` keeps the original, un-scrubbed documents** it copies in; clean it manually when
   the originals should not linger.
 - `replacements.json` inherently contains the real terms; keep it (and this whole folder) out of
   any repository or shared location, or point at a private copy with `-ReplacementsPath`.
-  Save it as UTF-8 — it is read as UTF-8.
+  Save it as UTF-8, because it is read as UTF-8.
 - pandoc and pdftotext are resolved from `PATH`; the resolved paths are written to every log.
 - Protected View cannot be switched off through Word's object model. Stripping Mark-of-the-Web
   handles the common case; if your Trust Center marks additional locations unsafe, the Word
@@ -388,7 +400,22 @@ plus PSScriptAnalyzer. What the scripts protect against:
 
 ## Version history
 
-### Convert-PdfToMd.ps1
+### v1.5 (2026-12-22)
+
+One version number for both scripts from here on. Conversion output is unchanged.
+
+- Code that was copied between the two scripts now lives once, in `DocToMd.Common.ps1`.
+  **Keep all three files together.**
+- Fixed: `Convert-PdfToMd.ps1` could not find the `pdftotext.exe` that comes with Git for Windows
+  when run from a normal PowerShell window.
+- Missing dependencies (PowerShell 7, pandoc, `pdftotext`, Word) are reported with their install
+  command. Windows PowerShell 5.1 now gets that message and stops.
+- `Convert-DocxToMd.ps1` writes output the same way the PDF script does, so two runs at once cannot
+  overwrite each other's files.
+- Faster whitespace cleanup.
+- README: all installers listed, and the description of rule ordering corrected.
+
+### Convert-PdfToMd.ps1 (before v1.5)
 
 #### 1.0.0
 
@@ -404,12 +431,12 @@ plus PSScriptAnalyzer. What the scripts protect against:
   Pointing at `xpdf.exe` (the XpdfReader GUI) reports that specific mistake instead of a generic
   error, and a poppler build is rejected rather than used.
 
-### Convert-DocxToMd.ps1
+### Convert-DocxToMd.ps1 (before v1.5)
 
 #### 1.4.0
 
 - Hardening: 5-second match timeout on every regex (including `replacements.json` patterns) and
-  a configurable pandoc timeout (`-PandocTimeoutSec`, default 120 s) — one bad document fails
+  a configurable pandoc timeout (`-PandocTimeoutSec`, default 120 s), so one bad document fails
   alone instead of hanging the batch.
 - Code-fence tracking now pairs opening and closing markers (` ``` ` vs `~~~`) correctly.
 - `logs\` keeps only the newest 30 runs.
